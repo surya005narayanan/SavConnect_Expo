@@ -17,36 +17,22 @@ export default function RootNavigator() {
   const [isOnboarded, setIsOnboarded] = useState(false);
 
   useEffect(() => {
-    // 1. Validate session on launch by calling getUser() — this hits the server
-    //    and will fail if the token is expired/revoked (unlike getSession() which
-    //    trusts the local cache blindly).
-    const validateSession = async () => {
-      try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (error || !user) {
-          // Token invalid — clear any stale cached session and go to Auth.
-          await supabase.auth.signOut();
-          setSession(null);
-          setIsLoading(false);
-          return;
-        }
-        // User is genuinely authenticated — pull a full session object for state
-        const { data: { session } } = await supabase.auth.getSession();
-        setSession(session);
-        await checkProfile(user.id);
-      } catch {
-        // Network error or unexpected failure — default to logged-out state
-        setSession(null);
-        setIsLoading(false);
-      }
-    };
-    validateSession();
+    // Hard timeout — if auth state never resolves (e.g. network down),
+    // unlock the UI after 5 seconds so the user sees the login screen.
+    const timeout = setTimeout(() => {
+      setIsLoading((prev) => {
+        if (prev) console.warn('[Auth] Timed out waiting for session — showing login.');
+        return false;
+      });
+    }, 5000);
 
-    // 2. Listen for auth state changes (login, logout, token refresh)
+    // onAuthStateChange fires INITIAL_SESSION immediately on mount (web & native).
+    // This is the single source of truth — no competing validateSession call needed.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        clearTimeout(timeout);        // cancel the hard timeout
         setSession(session);
-        if (session) {
+        if (session?.user) {
           await checkProfile(session.user.id);
         } else {
           setIsOnboarded(false);
@@ -55,7 +41,10 @@ export default function RootNavigator() {
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   // Check if the user already has a profile row in Supabase

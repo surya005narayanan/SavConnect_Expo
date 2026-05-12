@@ -13,9 +13,11 @@ import { Chip, Card, Button } from 'react-native-paper';
 import { supabase } from '../lib/supabase';
 import { sendJoinRequest } from '../lib/emailjs';
 import { API_URL } from '../lib/api';
-import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
+import { TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 
 function OpportunityCard({ item, onJoin, joining }) {
+  const { colors } = useTheme();
   const skills = item.skills_required || [];
   const posterName = item.profiles?.full_name || 'Unknown';
   const dateStr = item.created_at
@@ -27,21 +29,21 @@ function OpportunityCard({ item, onJoin, joining }) {
     : '';
 
   return (
-    <Card style={styles.card} mode="elevated">
+    <Card style={[styles.card, { backgroundColor: colors.surface }]} mode="elevated">
       <Card.Content>
         <View style={styles.cardHeader}>
           <View style={styles.titleContainer}>
-            <Text style={styles.cardTitle}>{item.title}</Text>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
             {item.match_score !== undefined && item.match_score >= 75 && (
               <Chip style={styles.topMatchBadge} textStyle={styles.topMatchText} compact>
                 ⭐ Top Match
               </Chip>
             )}
           </View>
-          <Text style={styles.cardDate}>{dateStr}</Text>
+          <Text style={[styles.cardDate, { color: colors.textLight }]}>{dateStr}</Text>
         </View>
         {item.description ? (
-          <Text style={styles.cardDesc} numberOfLines={2}>
+          <Text style={[styles.cardDesc, { color: colors.textSecondary }]} numberOfLines={2}>
             {item.description}
           </Text>
         ) : null}
@@ -49,8 +51,8 @@ function OpportunityCard({ item, onJoin, joining }) {
           {skills.map((skill) => (
             <Chip
               key={skill}
-              style={styles.chip}
-              textStyle={styles.chipText}
+              style={[styles.chip, { backgroundColor: colors.surfaceVariant }]}
+              textStyle={[styles.chipText, { color: colors.accent }]}
               compact
             >
               {skill}
@@ -58,16 +60,16 @@ function OpportunityCard({ item, onJoin, joining }) {
           ))}
         </View>
         <View style={styles.metaRow}>
-          <Text style={styles.metaText}>📍 {item.location}</Text>
-          <Text style={styles.metaText}>👤 {posterName}</Text>
+          <Text style={[styles.metaText, { color: colors.textSecondary }]}>📍 {item.location}</Text>
+          <Text style={[styles.metaText, { color: colors.textSecondary }]}>👤 {posterName}</Text>
         </View>
       </Card.Content>
       <Card.Actions style={styles.cardActions}>
         <Button
           mode="contained"
           compact
-          buttonColor={COLORS.accent}
-          textColor={COLORS.white}
+          buttonColor={colors.accent}
+          textColor="#FFFFFF"
           style={styles.joinButton}
           labelStyle={styles.joinLabel}
           loading={joining}
@@ -82,6 +84,7 @@ function OpportunityCard({ item, onJoin, joining }) {
 }
 
 export default function FeedScreen({ navigation }) {
+  const { colors } = useTheme();
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -186,9 +189,9 @@ export default function FeedScreen({ navigation }) {
 
   if (loading) {
     return (
-      <View style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
-        <Text style={styles.loadingText}>Loading opportunities…</Text>
+      <View style={[styles.loadingWrap, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading opportunities…</Text>
       </View>
     );
   }
@@ -196,14 +199,14 @@ export default function FeedScreen({ navigation }) {
   // Show connection error state instead of an infinite spinner
   if (connectionError) {
     return (
-      <View style={styles.loadingWrap}>
+      <View style={[styles.loadingWrap, { backgroundColor: colors.background }]}>
         <Text style={styles.errorIcon}>⚠️</Text>
-        <Text style={styles.errorTitle}>Connection Error</Text>
-        <Text style={styles.errorMsg}>{connectionError}</Text>
+        <Text style={[styles.errorTitle, { color: colors.text }]}>Connection Error</Text>
+        <Text style={[styles.errorMsg, { color: colors.textSecondary }]}>{connectionError}</Text>
         <Button
           mode="contained"
-          buttonColor={COLORS.accent}
-          textColor={COLORS.white}
+          buttonColor={colors.accent}
+          textColor="#FFFFFF"
           style={{ marginTop: 16, borderRadius: 8 }}
           onPress={() => {
             setLoading(true);
@@ -222,11 +225,11 @@ export default function FeedScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.headerBar}>
-        <Text style={styles.headerTitle}>Opportunities</Text>
-        <Text style={styles.headerSubtitle}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={colors.statusBarStyle} />
+      <View style={[styles.headerBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Opportunities</Text>
+        <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
           {opportunities.length} available near you
         </Text>
       </View>
@@ -246,15 +249,15 @@ export default function FeedScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={[COLORS.accent]}
-            tintColor={COLORS.accent}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <Text style={styles.emptyIcon}>📭</Text>
-            <Text style={styles.emptyTitle}>No Opportunities Yet</Text>
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>No Opportunities Yet</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
               Be the first! Head to Dashboard → Post Opportunity
             </Text>
           </View>
@@ -265,25 +268,21 @@ export default function FeedScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   loadingWrap: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
   },
   headerBar: {
-    backgroundColor: COLORS.surface,
     paddingTop: 52,
     paddingBottom: SPACING.md,
     paddingHorizontal: SPACING.lg,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
-  headerTitle: { ...TYPOGRAPHY.h2, color: COLORS.primary },
+  headerTitle: { ...TYPOGRAPHY.h2 },
   headerSubtitle: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
   list: {
@@ -291,7 +290,6 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   card: {
-    backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.md,
     marginBottom: SPACING.md,
     ...SHADOWS.sm,
@@ -311,26 +309,23 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.text,
     marginRight: SPACING.xs,
   },
   topMatchBadge: {
-    backgroundColor: '#E8F5E9', // Light green surface
+    backgroundColor: '#E8F5E9',
     borderRadius: BORDER_RADIUS.sm,
     height: 24,
   },
   topMatchText: {
     ...TYPOGRAPHY.caption,
-    color: '#2E7D32', // Dark green text
+    color: '#2E7D32',
     fontWeight: 'bold',
   },
   cardDate: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textLight,
   },
   cardDesc: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
     marginBottom: SPACING.sm,
   },
   chipRow: {
@@ -340,12 +335,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   chip: {
-    backgroundColor: COLORS.surfaceVariant,
     borderRadius: BORDER_RADIUS.full,
   },
   chipText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primary,
   },
   metaRow: {
     flexDirection: 'row',
@@ -353,7 +346,6 @@ const styles = StyleSheet.create({
   },
   metaText: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
   },
   cardActions: {
     paddingHorizontal: SPACING.md,
@@ -373,29 +365,24 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 48, marginBottom: SPACING.md },
   emptyTitle: {
     ...TYPOGRAPHY.h3,
-    color: COLORS.text,
     marginBottom: SPACING.xs,
   },
   emptyText: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     textAlign: 'center',
     paddingHorizontal: SPACING.xl,
   },
   loadingText: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
     marginTop: SPACING.sm,
   },
   errorIcon: { fontSize: 48, marginBottom: SPACING.sm },
   errorTitle: {
     ...TYPOGRAPHY.h3,
-    color: COLORS.text,
     marginBottom: SPACING.xs,
   },
   errorMsg: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
     textAlign: 'center',
     paddingHorizontal: SPACING.xl,
   },

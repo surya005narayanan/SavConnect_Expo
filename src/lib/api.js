@@ -1,14 +1,17 @@
 import { Platform } from 'react-native';
 
 const getBaseUrl = () => {
-  // 1. Check if you have an environment variable set
+  // On web (browser), localhost always resolves to the same machine —
+  // no firewall rule needed and no IP changes to worry about.
+  if (Platform.OS === 'web') {
+    return 'http://localhost:8000';
+  }
+  // On Android/iOS (physical device or emulator), use the network IP
+  // set in .env so the phone can reach the dev machine over WiFi.
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
-
-  // 2. FOR PHYSICAL DEVICE TESTING:
-  // Updated to the correct LAN IP (where Metro is running) and FastAPI's default port 8000
-  return 'http://10.233.209.176:8000';
+  return 'http://10.0.2.2:8000'; // Android emulator loopback
 };
 
 export const API_URL = getBaseUrl();
@@ -22,7 +25,6 @@ export const checkBackendHealth = async () => {
     const data = await res.json();
     return data;
   } catch (error) {
-    console.error('Backend connection failed:', error);
     throw error;
   }
 };
@@ -91,6 +93,46 @@ export const updateApplicationStatus = async (applicationId, status) => {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error(err.detail || `Request failed with status ${res.status}`);
+  }
+  return res.json();
+};
+
+/**
+ * Delete an application (optimistic deletion).
+ * DELETE /applications/{applicationId}?user_id={userId}
+ * @param {string} applicationId
+ * @param {string} userId — must match applicant_id
+ */
+export const deleteApplication = async (applicationId, userId) => {
+  const res = await fetch(
+    `${API_URL}/applications/${applicationId}?user_id=${encodeURIComponent(userId)}`,
+    { method: 'DELETE' }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error(err.detail || `Request failed with status ${res.status}`);
+  }
+  return res.json();
+};
+
+/**
+ * PATCH the user's skills array via the backend.
+ * POST /profiles/update (reuses existing endpoint — sends full payload).
+ * @param {object} payload — { id, skills: string[] }
+ * @param {string} authToken
+ */
+export const patchProfileSkills = async (payload, authToken) => {
+  const res = await fetch(`${API_URL}/profiles/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    },
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));

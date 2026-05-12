@@ -5,18 +5,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from supabase import create_client, Client
-
 load_dotenv()
 
 app = FastAPI(title="PDD Backend API")
 
-# Update CORS for Expo app
+# CORS — list explicit origins so allow_credentials=True is valid.
+# allow_origins=["*"] + allow_credentials=True is rejected by browsers.
+CORS_ORIGINS = [
+    "http://localhost:8081",        # Expo web dev server
+    "http://localhost:19006",       # Expo web (older SDK)
+    "http://10.233.209.176:8081",   # Metro from phone on same WiFi
+    "http://10.233.209.176:8000",   # direct API calls from same machine
+    "exp://10.233.209.176:8081",    # Expo Go native
+    "exp://localhost:8081",
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with your exact frontend origins
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 # Initialize Supabase
@@ -32,20 +41,34 @@ class JoinRequest(BaseModel):
     opportunity_id: str   # UUID string, not int
     applicant_id: str
     message: str
+    contact_email: str = ""
+    contact_phone: str = ""
+    contact_preference: str = ""
 
 class StatusUpdate(BaseModel):
     status: str  # 'accepted' or 'rejected'
 
 @app.get("/", response_model=HealthCheckResponse)
 def read_root():
+    """
+    Root endpoint for basic verification.
+    Returns a welcome message.
+    """
     return {"status": "ok", "message": "Welcome to the PDD FastAPI Backend"}
 
 @app.get("/health", response_model=HealthCheckResponse)
 def health_check():
+    """
+    Health check endpoint used by the frontend to verify connectivity.
+    """
     return {"status": "ok", "message": "Backend is healthy"}
 
 @app.post("/request-to-join")
 async def request_to_join(req: JoinRequest):
+    """
+    Processes a student's request to join a project.
+    Inserts an application into the database and triggers an EmailJS notification.
+    """
     # Fetch applicant profile (name, skills, and email)
     applicant_res = supabase.table("profiles").select("full_name, skills, personal_email").eq("id", req.applicant_id).single().execute()
     applicant_data = applicant_res.data
@@ -91,7 +114,6 @@ async def request_to_join(req: JoinRequest):
             "status": "pending"
         }).execute()
     except Exception as e:
-        print(f"Error inserting application: {e}")
         raise HTTPException(status_code=500, detail="Failed to record application")
 
     # Send via EmailJS using httpx — matches the updated template
@@ -102,11 +124,14 @@ async def request_to_join(req: JoinRequest):
         "user_id": os.environ.get("EMAILJS_PUBLIC_KEY"),
         "template_params": {
             "to_email": poster_email,
-            "owner_name": owner_name,
+            "organiser_name": owner_name,
             "applicant_name": applicant_name,
-            "project_title": project_title,
+            "project_name": project_title,
+            "message": req.message,
             "matched_skills": matched_skills,
-            "applicant_email": applicant_email,
+            "applicant_email": req.contact_email or applicant_email,
+            "applicant_phone": req.contact_phone,
+            "contact_preference": req.contact_preference,
         }
     }
     
@@ -120,11 +145,13 @@ async def request_to_join(req: JoinRequest):
 
 @app.get("/my-applications/{user_id}")
 async def get_my_applications(user_id: str):
+    """
+    Fetches all applications submitted by the current user.
+    """
     try:
         res = supabase.table("applications").select("*, opportunities(title)").eq("applicant_id", user_id).order("created_at", desc=True).execute()
         return res.data or []
     except Exception as e:
-        print(f"Error fetching applications: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch applications")
 
 
@@ -155,7 +182,6 @@ async def update_application_status(application_id: str, body: StatusUpdate):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error updating application status: {e}")
         raise HTTPException(status_code=500, detail="Failed to update application status.")
 
 
@@ -196,7 +222,6 @@ async def get_incoming_requests(user_id: str):
         return app_res.data or []
 
     except Exception as e:
-        print(f"Error fetching incoming requests: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch incoming requests.")
 
 
@@ -239,7 +264,6 @@ async def get_recommendations(user_id: str):
         return opportunities
 
     except Exception as e:
-        print(f"Error generating recommendations: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate recommendations: {str(e)}")
 
 
@@ -276,7 +300,6 @@ async def create_opportunity(opp: OpportunityCreate):
         }).execute()
         return res.data[0] if res.data else {"status": "created"}
     except Exception as e:
-        print(f"Error creating opportunity: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to create opportunity: {str(e)}")
 
 
@@ -286,8 +309,7 @@ class ProfileUpdate(BaseModel):
     full_name: str = ""
     year_of_study: str = ""
     skills: list[str] = []
-    available: bool = True
-    updated_at: str = ""
+    availability: bool = True
 
 @app.post("/profiles/update")
 async def update_profile(profile: ProfileUpdate):
@@ -300,14 +322,73 @@ async def update_profile(profile: ProfileUpdate):
             "full_name": profile.full_name,
             "year_of_study": profile.year_of_study,
             "skills": profile.skills,
-            "available": profile.available,
+            "availability": profile.availability,
         }
-        if profile.updated_at:
-            payload["updated_at"] = profile.updated_at
 
         res = supabase.table("profiles").upsert(payload).execute()
         return res.data[0] if res.data else {"status": "updated"}
     except Exception as e:
-        print(f"Error updating profile: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to update profile: {str(e)}")
 
+
+# ─── Delete Opportunity ──────────────────────────────────────────────────────
+@app.delete("/opportunities/{opportunity_id}")
+async def delete_opportunity(opportunity_id: str, user_id: str):
+    """
+    Delete an opportunity posted by the given user.
+    Also removes all associated applications.
+    """
+    try:
+        # Verify ownership
+        opp_res = (
+            supabase.table("opportunities")
+            .select("id, posted_by")
+            .eq("id", opportunity_id)
+            .single()
+            .execute()
+        )
+        if not opp_res.data:
+            raise HTTPException(status_code=404, detail="Opportunity not found.")
+        if opp_res.data.get("posted_by") != user_id:
+            raise HTTPException(status_code=403, detail="You can only delete your own opportunities.")
+
+        # Delete associated applications first (foreign key)
+        supabase.table("applications").delete().eq("opportunity_id", opportunity_id).execute()
+
+        # Delete the opportunity
+        supabase.table("opportunities").delete().eq("id", opportunity_id).execute()
+
+        return {"status": "success", "message": "Opportunity deleted successfully."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete opportunity: {str(e)}")
+
+
+# ─── Delete Application ─────────────────────────────────────────────────────
+@app.delete("/applications/{application_id}")
+async def delete_application(application_id: str, user_id: str):
+    """
+    Delete an application. Only the applicant can delete their own application.
+    """
+    try:
+        # Verify ownership
+        app_res = (
+            supabase.table("applications")
+            .select("id, applicant_id")
+            .eq("id", application_id)
+            .single()
+            .execute()
+        )
+        if not app_res.data:
+            raise HTTPException(status_code=404, detail="Application not found.")
+        if app_res.data.get("applicant_id") != user_id:
+            raise HTTPException(status_code=403, detail="You can only delete your own applications.")
+
+        supabase.table("applications").delete().eq("id", application_id).execute()
+
+        return {"status": "success", "message": "Application deleted successfully."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete application: {str(e)}")

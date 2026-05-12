@@ -2,9 +2,9 @@ import emailjs from 'emailjs-com';
 
 // ⚠️  Replace these with your actual EmailJS credentials.
 //     Find them at: https://dashboard.emailjs.com
-const EMAILJS_SERVICE_ID = 'service_7dgyxcg';   // e.g. 'service_abc123'
-const EMAILJS_TEMPLATE_ID = 'template_pxap1qf'; // e.g. 'template_xyz789'
-const EMAILJS_PUBLIC_KEY = 'HLqXQLANq79oUDSi5';
+const EMAILJS_SERVICE_ID = process.env.EXPO_PUBLIC_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = process.env.EXPO_PUBLIC_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = process.env.EXPO_PUBLIC_EMAILJS_PUBLIC_KEY;
 
 
 /**
