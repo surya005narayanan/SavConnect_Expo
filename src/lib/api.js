@@ -1,16 +1,18 @@
 import { Platform } from 'react-native';
 
 const getBaseUrl = () => {
-  // On web (browser), localhost always resolves to the same machine —
-  // no firewall rule needed and no IP changes to worry about.
   if (Platform.OS === 'web') {
-    return 'http://localhost:8000';
+    // If opened on the laptop browser (localhost), use localhost to avoid Chrome's Private Network Access blocks
+    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+      return 'http://localhost:8000';
+    }
   }
-  // On Android/iOS (physical device or emulator), use the network IP
-  // set in .env so the phone can reach the dev machine over WiFi.
+  
+  // For mobile native, or web opened via network IP (like on a phone's browser)
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
+  
   return 'http://10.0.2.2:8000'; // Android emulator loopback
 };
 

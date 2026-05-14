@@ -17,33 +17,30 @@ export default function RootNavigator() {
   const [isOnboarded, setIsOnboarded] = useState(false);
 
   useEffect(() => {
-    // Hard timeout — if auth state never resolves (e.g. network down),
-    // unlock the UI after 5 seconds so the user sees the login screen.
-    const timeout = setTimeout(() => {
+    // Hard timeout — if auth state never resolves or hangs, unlock the UI after 5 seconds.
+    const fallbackTimeout = setTimeout(() => {
       setIsLoading((prev) => {
-        if (prev) console.warn('[Auth] Timed out waiting for session — showing login.');
+        if (prev) console.warn('[Auth] Timed out waiting for session/profile — unlocking UI.');
         return false;
       });
     }, 5000);
 
-    // onAuthStateChange fires INITIAL_SESSION immediately on mount (web & native).
-    // This is the single source of truth — no competing validateSession call needed.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        clearTimeout(timeout);        // cancel the hard timeout
         setSession(session);
         if (session?.user) {
           await checkProfile(session.user.id);
         } else {
           setIsOnboarded(false);
           setIsLoading(false);
+          clearTimeout(fallbackTimeout);
         }
       }
     );
 
     return () => {
-      clearTimeout(timeout);
-      subscription.unsubscribe();
+      clearTimeout(fallbackTimeout);
+      if (subscription) subscription.unsubscribe();
     };
   }, []);
 

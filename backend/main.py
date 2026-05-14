@@ -13,6 +13,7 @@ app = FastAPI(title="PDD Backend API")
 # allow_origins=["*"] + allow_credentials=True is rejected by browsers.
 CORS_ORIGINS = [
     "http://localhost:8081",        # Expo web dev server
+    "http://127.0.0.1:8081",        # Expo web dev server (IP variation)
     "http://localhost:19006",       # Expo web (older SDK)
     "http://10.233.209.176:8081",   # Metro from phone on same WiFi
     "http://10.233.209.176:8000",   # direct API calls from same machine
