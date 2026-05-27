@@ -9,15 +9,56 @@ def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
 react {
-    entryFile = file(["node", "-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"].execute(null, rootDir).text.trim())
-    reactNativeDir = new File(["node", "--print", "require.resolve('react-native/package.json')"].execute(null, rootDir).text.trim()).getParentFile().getAbsoluteFile()
-    hermesCommand = new File(["node", "--print", "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim()).getParentFile().getAbsolutePath() + "/hermesc/%OS-BIN%/hermesc"
-    codegenDir = new File(["node", "--print", "require.resolve('@react-native/codegen/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim()).getParentFile().getAbsoluteFile()
+    def entryFileLocal = ""
+    try {
+        entryFileLocal = ["node", "-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"].execute(null, rootDir).text.trim()
+    } catch (Exception e) {}
+    if (!entryFileLocal) {
+        entryFileLocal = new File(projectRoot, "index.js").getAbsolutePath()
+    }
+    entryFile = file(entryFileLocal)
+
+    def reactNativeDirLocal = ""
+    try {
+        reactNativeDirLocal = ["node", "--print", "require.resolve('react-native/package.json')"].execute(null, rootDir).text.trim()
+    } catch (Exception e) {}
+    
+    def reactNativeDirLocalFile
+    if (reactNativeDirLocal) {
+        reactNativeDirLocalFile = new File(reactNativeDirLocal).getParentFile().getAbsoluteFile()
+    } else {
+        reactNativeDirLocalFile = new File(projectRoot, "node_modules/react-native")
+    }
+    reactNativeDir = reactNativeDirLocalFile
+
+    def hermesCommandLocal = ""
+    try {
+        def hermesDirLocal = ["node", "--print", "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim()
+        hermesCommandLocal = new File(hermesDirLocal).getParentFile().getAbsolutePath() + "/hermesc/%OS-BIN%/hermesc"
+    } catch (Exception e) {}
+    if (!hermesCommandLocal) {
+        hermesCommandLocal = new File(reactNativeDirLocalFile, "sdks/hermesc/%OS-BIN%/hermesc").getAbsolutePath()
+    }
+    hermesCommand = hermesCommandLocal
+
+    def codegenDirLocal = ""
+    try {
+        codegenDirLocal = ["node", "--print", "require.resolve('@react-native/codegen/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim()
+        codegenDir = new File(codegenDirLocal).getParentFile().getAbsoluteFile()
+    } catch (Exception e) {
+        codegenDir = new File(projectRoot, "node_modules/@react-native/codegen")
+    }
 
     enableBundleCompression = (findProperty('android.enableBundleCompression') ?: false).toBoolean()
-    // Use Expo CLI to bundle the app, this ensures the Metro config
-    // works correctly with Expo projects.
-    cliFile = new File(["node", "--print", "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"].execute(null, rootDir).text.trim())
+    
+    def cliFileLocal = ""
+    try {
+        cliFileLocal = ["node", "--print", "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"].execute(null, rootDir).text.trim()
+    } catch (Exception e) {}
+    if (!cliFileLocal) {
+        cliFileLocal = new File(projectRoot, "node_modules/expo/node_modules/@expo/cli/build/bin/cli").getAbsolutePath()
+    }
+    cliFile = new File(cliFileLocal)
     bundleCommand = "export:embed"
 
     /* Folders */
