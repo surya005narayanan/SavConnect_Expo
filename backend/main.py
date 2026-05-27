@@ -15,15 +15,15 @@ CORS_ORIGINS = [
     "http://localhost:8081",        # Expo web dev server
     "http://127.0.0.1:8081",        # Expo web dev server (IP variation)
     "http://localhost:19006",       # Expo web (older SDK)
-    "http://10.233.209.176:8081",   # Metro from phone on same WiFi
-    "http://10.233.209.176:8000",   # direct API calls from same machine
-    "exp://10.233.209.176:8081",    # Expo Go native
+    "http://192.168.31.29:8081",   # Metro from phone on same WiFi
+    "http://192.168.31.29:8000",   # direct API calls from same machine
+    "exp://192.168.31.29:8081",    # Expo Go native
     "exp://localhost:8081",
 ]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"],
@@ -73,37 +73,44 @@ async def request_to_join(req: JoinRequest):
     # Fetch applicant profile (name, skills, and email)
     applicant_res = supabase.table("profiles").select("full_name, skills, personal_email").eq("id", req.applicant_id).single().execute()
     applicant_data = applicant_res.data
-    if not applicant_data:
+    if not isinstance(applicant_data, dict):
         raise HTTPException(status_code=404, detail="Applicant not found")
-        
-    applicant_name = applicant_data.get("full_name", "Unknown Applicant")
-    applicant_email = applicant_data.get("personal_email", "")
-    applicant_skills = applicant_data.get("skills", [])
-    if not isinstance(applicant_skills, list):
-        applicant_skills = []
+
+    applicant_name_val = applicant_data.get("full_name", "Unknown Applicant")
+    applicant_name = str(applicant_name_val) if applicant_name_val is not None else "Unknown Applicant"
+    applicant_email_val = applicant_data.get("personal_email", "")
+    applicant_email = str(applicant_email_val) if applicant_email_val is not None else ""
+    applicant_skills_data = applicant_data.get("skills", [])
+    applicant_skills = applicant_skills_data if isinstance(applicant_skills_data, list) else []
 
     # Fetch opportunity (title + skills_required) and poster profile
     opp_res = supabase.table("opportunities").select("title, skills_required, profiles(full_name, personal_email)").eq("id", req.opportunity_id).single().execute()
     opp_data = opp_res.data
-    
-    if not opp_data:
+
+    if not isinstance(opp_data, dict):
         raise HTTPException(status_code=404, detail="Opportunity not found")
-        
-    project_title = opp_data.get("title", "Untitled Project")
-    opp_skills = opp_data.get("skills_required", []) or []
-    poster_profile = opp_data.get("profiles", {}) or {}
-    owner_name = poster_profile.get("full_name", "Project Owner")
-    poster_email = poster_profile.get("personal_email")
-    
+
+    project_title_val = opp_data.get("title", "Untitled Project")
+    project_title = str(project_title_val) if project_title_val is not None else "Untitled Project"
+    opp_skills_data = opp_data.get("skills_required", [])
+    opp_skills = opp_skills_data if isinstance(opp_skills_data, list) else []
+    poster_profile = opp_data.get("profiles", {})
+    if not isinstance(poster_profile, dict):
+        poster_profile = {}
+    owner_name_val = poster_profile.get("full_name", "Project Owner")
+    owner_name = str(owner_name_val) if owner_name_val is not None else "Project Owner"
+    poster_email_val = poster_profile.get("personal_email")
+    poster_email = str(poster_email_val) if poster_email_val is not None else ""
+
     if not poster_email:
         raise HTTPException(status_code=400, detail="Poster does not have a contact email")
 
     # Compute matched skills (intersection of applicant skills and required skills)
-    applicant_set = set(s.lower() for s in applicant_skills)
-    opp_set = set(s.lower() for s in opp_skills)
+    applicant_set = set(str(s).lower() for s in applicant_skills if s is not None)
+    opp_set = set(str(s).lower() for s in opp_skills if s is not None)
     overlap = applicant_set & opp_set
     # Preserve original casing from the opportunity's skills_required list
-    matched_skills_list = [s for s in opp_skills if s.lower() in overlap]
+    matched_skills_list = [str(s) for s in opp_skills if s is not None and str(s).lower() in overlap]
     matched_skills = ", ".join(matched_skills_list) if matched_skills_list else "None"
 
     # Insert into applications table first
@@ -203,7 +210,10 @@ async def get_incoming_requests(user_id: str):
             .eq("posted_by", user_id)
             .execute()
         )
-        opp_ids = [o["id"] for o in (opp_res.data or [])]
+        opp_data = opp_res.data
+        opp_ids = []
+        if isinstance(opp_data, list):
+            opp_ids = [o["id"] for o in opp_data if isinstance(o, dict) and "id" in o]
 
         if not opp_ids:
             return []  # User has no posted opportunities
@@ -237,7 +247,11 @@ async def get_recommendations(user_id: str):
     try:
         # 1. Fetch the requesting user's skills
         user_res = supabase.table("profiles").select("skills").eq("id", user_id).single().execute()
-        user_skills: list = user_res.data.get("skills", []) if user_res.data else []
+        user_skills = []
+        if isinstance(user_res.data, dict):
+            user_skills_data = user_res.data.get("skills", [])
+            if isinstance(user_skills_data, list):
+                user_skills = [str(s) for s in user_skills_data if s is not None]
         user_skill_set = set(s.lower() for s in user_skills)
 
         # 2. Fetch all opportunities with poster profile info
@@ -245,11 +259,14 @@ async def get_recommendations(user_id: str):
             .select("*, profiles(full_name, personal_email)") \
             .order("created_at", desc=True) \
             .execute()
-        opportunities = opp_res.data or []
+        raw_opportunities = opp_res.data or []
+        opportunities: list[dict] = [opp for opp in raw_opportunities if isinstance(opp, dict)]
 
         # 3. Score each opportunity by Jaccard similarity
         def score(opp: dict) -> int:
-            req = set(s.lower() for s in (opp.get("skills_required") or []))
+            opp_skills_data = opp.get("skills_required", [])
+            opp_skills = opp_skills_data if isinstance(opp_skills_data, list) else []
+            req = set(str(s).lower() for s in opp_skills if s is not None)
             if not req:
                 return 0
             intersection = len(user_skill_set & req)
@@ -260,7 +277,7 @@ async def get_recommendations(user_id: str):
             opp["match_score"] = score(opp)
 
         # 4. Sort: highest match first, then by newest
-        opportunities.sort(key=lambda o: o["match_score"], reverse=True)
+        opportunities.sort(key=lambda o: o.get("match_score", 0), reverse=True)
 
         return opportunities
 
@@ -299,7 +316,11 @@ async def create_opportunity(opp: OpportunityCreate):
             "location": opp.location.strip(),
             "posted_by": opp.posted_by,
         }).execute()
-        return res.data[0] if res.data else {"status": "created"}
+        if isinstance(res.data, list) and res.data:
+            return res.data[0]
+        elif isinstance(res.data, dict):
+            return res.data
+        return {"status": "created"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to create opportunity: {str(e)}")
 
@@ -327,7 +348,11 @@ async def update_profile(profile: ProfileUpdate):
         }
 
         res = supabase.table("profiles").upsert(payload).execute()
-        return res.data[0] if res.data else {"status": "updated"}
+        if isinstance(res.data, list) and res.data:
+            return res.data[0]
+        elif isinstance(res.data, dict):
+            return res.data
+        return {"status": "updated"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to update profile: {str(e)}")
 
@@ -348,7 +373,7 @@ async def delete_opportunity(opportunity_id: str, user_id: str):
             .single()
             .execute()
         )
-        if not opp_res.data:
+        if not isinstance(opp_res.data, dict):
             raise HTTPException(status_code=404, detail="Opportunity not found.")
         if opp_res.data.get("posted_by") != user_id:
             raise HTTPException(status_code=403, detail="You can only delete your own opportunities.")
@@ -381,7 +406,7 @@ async def delete_application(application_id: str, user_id: str):
             .single()
             .execute()
         )
-        if not app_res.data:
+        if not isinstance(app_res.data, dict):
             raise HTTPException(status_code=404, detail="Application not found.")
         if app_res.data.get("applicant_id") != user_id:
             raise HTTPException(status_code=403, detail="You can only delete your own applications.")
@@ -393,3 +418,8 @@ async def delete_application(application_id: str, user_id: str):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to delete application: {str(e)}")
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
