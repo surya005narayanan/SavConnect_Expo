@@ -21,12 +21,18 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "com.surya_narayanan.PDD"
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "SavConnect",
       "lang": "en"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "17e10a29-cb84-4f39-afec-39968acc5b20"
+      }
     }
   }
 }
