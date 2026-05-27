@@ -31,5 +31,5 @@ Write-Host "Scan the QR code with Expo Go to open on your phone." -ForegroundCol
 Write-Host "Press 'w' to open in your web browser (no firewall needed)." -ForegroundColor Green
 Write-Host ""
 
-Set-Location $PSScriptRoot
+Set-Location (Join-Path $PSScriptRoot "frontend")
 npx expo start
