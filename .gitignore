@@ -17,6 +17,13 @@ expo-env.d.ts
 *.mobileprovision
 /ios
 /android
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/.cxx/
+**/android/local.properties
+**/ios/build/
+**/ios/Pods/
 
 # Python / Backend environment & caches
 .venv/

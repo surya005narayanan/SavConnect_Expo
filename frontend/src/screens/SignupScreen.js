@@ -62,11 +62,29 @@ export default function SignupScreen({ navigation }) {
       });
 
       if (error) {
-        Alert.alert('Signup Failed', error.message);
+        // Supabase may return explicit "User already registered" in some configs
+        const msg = error.message || '';
+        if (msg.toLowerCase().includes('already registered') || msg.toLowerCase().includes('already exists')) {
+          Alert.alert(
+            'User Already Exists',
+            'An account with this email already exists. Please try logging in instead.',
+            [
+              { text: 'Go to Login', onPress: () => navigation.navigate('Login') },
+              { text: 'OK', style: 'cancel' },
+            ]
+          );
+        } else {
+          Alert.alert('Signup Failed', msg);
+        }
       } else if (data?.user?.identities?.length === 0) {
+        // Supabase leak-protection OFF: returns user with empty identities
         Alert.alert(
-          'Email Already Registered',
-          'An account with this email already exists. Try signing in instead.'
+          'User Already Exists',
+          'An account with this email already exists. Please try logging in instead.',
+          [
+            { text: 'Go to Login', onPress: () => navigation.navigate('Login') },
+            { text: 'OK', style: 'cancel' },
+          ]
         );
       } else {
         // Signup succeeded
@@ -75,8 +93,11 @@ export default function SignupScreen({ navigation }) {
         
         // If email confirmation is enabled on Supabase, session might be null.
         if (!session && userId) {
-          Alert.alert('Check Email', 'Please confirm your email address to continue.');
-          navigation.navigate('Login');
+          Alert.alert(
+            'Verify Your Email ✉️',
+            'We\'ve sent a verification link to your email address. Please check your inbox (and spam folder) and click the link to verify your account, then come back and log in.',
+            [{ text: 'OK', onPress: () => navigation.navigate('Login') }]
+          );
         } else if (userId) {
           // Pass explicitly to Onboarding
           navigation.navigate('Onboarding', { userId: userId, session: session });
@@ -90,6 +111,7 @@ export default function SignupScreen({ navigation }) {
       setLoading(false);
     }
   };
+
 
   return (
     <View style={styles.container}>
