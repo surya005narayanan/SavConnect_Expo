@@ -87,19 +87,12 @@ export default function SignupScreen({ navigation }) {
           ]
         );
       } else {
-        // Signup succeeded
+        // Signup succeeded — email confirmation is disabled,
+        // so we always get a session immediately.
         const session = data?.session;
         const userId = data?.user?.id;
-        
-        // If email confirmation is enabled on Supabase, session might be null.
-        if (!session && userId) {
-          Alert.alert(
-            'Verify Your Email ✉️',
-            'We\'ve sent a verification link to your email address. Please check your inbox (and spam folder) and click the link to verify your account, then come back and log in.',
-            [{ text: 'OK', onPress: () => navigation.navigate('Login') }]
-          );
-        } else if (userId) {
-          // Pass explicitly to Onboarding
+
+        if (userId) {
           navigation.navigate('Onboarding', { userId: userId, session: session });
         } else {
           navigation.navigate('Login');

@@ -1,7 +1,6 @@
 import os
 import httpx
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -66,99 +65,6 @@ def health_check():
     return {"status": "ok", "message": "Backend is healthy"}
 
 
-@app.get("/auth/confirm", response_class=HTMLResponse)
-async def email_confirmed(request: Request):
-    """
-    Landing page shown after a user clicks the Supabase email-verification link.
-    Supabase redirects here once the token is validated.
-    """
-    return HTMLResponse(content="""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Email Verified — SavConnect</title>
-      <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          min-height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(135deg, #1B1F3B 0%, #2A3060 100%);
-          color: #fff;
-          padding: 24px;
-        }
-        .card {
-          background: #ffffff;
-          border-radius: 20px;
-          padding: 48px 36px;
-          max-width: 420px;
-          width: 100%;
-          text-align: center;
-          box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-        }
-        .icon {
-          font-size: 64px;
-          margin-bottom: 16px;
-        }
-        h1 {
-          color: #1B1F3B;
-          font-size: 28px;
-          margin-bottom: 12px;
-        }
-        p {
-          color: #555;
-          font-size: 16px;
-          line-height: 1.6;
-          margin-bottom: 32px;
-        }
-        .badge {
-          display: inline-block;
-          background: linear-gradient(135deg, #00BFA6, #009B8D);
-          color: #fff;
-          padding: 8px 20px;
-          border-radius: 20px;
-          font-size: 14px;
-          font-weight: 600;
-          margin-bottom: 28px;
-        }
-        .btn {
-          display: inline-block;
-          background: linear-gradient(135deg, #00BFA6, #009B8D);
-          color: #fff;
-          text-decoration: none;
-          padding: 14px 36px;
-          border-radius: 12px;
-          font-size: 16px;
-          font-weight: 600;
-          transition: transform 0.2s, box-shadow 0.2s;
-          box-shadow: 0 4px 15px rgba(0,191,166,0.4);
-        }
-        .btn:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 20px rgba(0,191,166,0.5);
-        }
-        .footer {
-          margin-top: 24px;
-          color: #999;
-          font-size: 13px;
-        }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <div class="icon">✅</div>
-        <div class="badge">VERIFIED</div>
-        <h1>Email Verified!</h1>
-        <p>Your email has been successfully verified. You can now open the <strong>SavConnect</strong> app on your phone and log in with your credentials.</p>
-        <p class="footer">You may close this tab now.</p>
-      </div>
-    </body>
-    </html>
-    """, status_code=200)
 
 @app.post("/request-to-join")
 async def request_to_join(req: JoinRequest):
